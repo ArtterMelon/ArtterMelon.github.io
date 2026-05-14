@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+  <link rel="icon" href="images/fevicon.png" type="image/gif" />
+  <title>IMCT Quality Complaint Form</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: linear-gradient(135deg, #f0f4ff 0%, #fafbff 60%, #f0fdf4 100%); min-height: 100vh; font-family: 'Sarabun', sans-serif; -webkit-text-size-adjust: 100%; }
+    input, textarea, button, select { -webkit-appearance: none; appearance: none; font-family: inherit; }
+    /* Responsive grid: 2-col on tablet+, 1-col on phones */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    /* Copy modal */
+    .copy-modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9999; display: flex; align-items: flex-end; justify-content: center; }
+    .copy-modal { background: #fff; width: 100%; max-width: 700px; border-radius: 20px 20px 0 0; padding: 20px 16px 32px; max-height: 80vh; display: flex; flex-direction: column; }
+    .copy-modal-title { font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }
+    .copy-modal-sub { font-size: 12px; color: #64748b; margin-bottom: 12px; }
+    .copy-modal textarea { flex: 1; min-height: 200px; resize: none; font-family: 'IBM Plex Mono', monospace; font-size: 12px; line-height: 1.75; color: #1e293b; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 12px; outline: none; }
+    .copy-modal-actions { display: flex; gap: 10px; margin-top: 12px; }
+    .copy-modal-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-family: 'Sarabun', sans-serif; font-weight: 700; font-size: 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useRef } = React;
+
+    /* Copy text: tries Clipboard API → execCommand → shows modal */
+    function copyText(text, onSuccess, onFallback) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
+          legacyCopy(text, onSuccess, onFallback);
+        });
+      } else {
+        legacyCopy(text, onSuccess, onFallback);
+      }
+    }
+
+    function legacyCopy(text, onSuccess, onFallback) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) { onSuccess(); } else { onFallback(); }
+      } catch (_) {
+        onFallback();
+      }
+    }
+
+    const CLAIM_TEMPLATE = `🔴 IMCT Customer Complain  NOTIFICATION | [แจ้งปัญหาด้านคุณภาพ]
+━━━━━━━━━━━━━━━━━━━━━━
+📋 Basic information [ข้อมูลพื้นฐาน]
+• Place [สถานที่เกิดปัญหา] :
+• Info date [วันที่แจ้งปัญหา] :
+• Occur date [วันที่เกิดปัญหา] :
+• Reported name /Section [ผู้แจ้ง/แผนก] :
+• State name /3GEN [สถานที่เกิดเหตุจริง สถานการณ์จริง ของที่ผิดปกติจริง] :
+• When abnormal found [เจอความผิดปกติตอนไหน] :
+• How abnormal found [เจอความผิดปกติได้อย่างไร] :
+• Current status [สถานะของปัญหา] :
+• Request detail [ลูกค้า] :
+
+📦 Engine / Part Issued Detail [ข้อมูลสินค้าที่พบความผิดปกติ]
+• Engine model :
+• Engine / Part no :
+• Lot No. / Batch :
+• Quantity (Q'ty) :
+• Pro. date :
+• Del. date :
+• Customer Abnormal symptoms :
+• IEMT Problem concerned :
+• Remark :
+
+⚠️ Quality Problem Detail [รายละเอียดปัญหาคุณภาพ]
+• ประเภทปัญหา : [ ] Appearance  [ ] Malfunction  [ ] FG NG spec  [ ] Other
+• ลักษณะปัญหา :
+• ประเภทอาการ : [ ] Lamp show  [ ] Water leak  [ ] Oil leak  [ ] Wrong spec
+[ ] Fuel leak  [ ] Rust  [ ] Can't assembly  [ ] Bolt incomplete  [ ] Broken
+[ ] Dent  [ ] Missing part  [ ] Miss model  [ ] Result test NG
+[ ] Abnormal noise  [ ] Abnormal vibration  [ ] Abnormal work  [ ] Other
+• ลักษณะอาการ :
+• ตำแหน่ง/จุดที่พบ :
+• พบปัญหาที่ : [ ] Engine stock  [ ] Line production  [ ] Final line
+[ ] Speed test  [ ] CEVA  [ ] Other
+
+📎 Picture Video evidences [หลักฐานภาพ/วิดีโอ]
+• รูปภาพ : [ ] แนบแล้ว  [ ] ยังไม่มี
+• วิดีโอ : [ ] แนบแล้ว  [ ] ยังไม่มี
+• ใบแจ้งปัญหาหน้างาน : [ ] แนบแล้ว  [ ] ยังไม่มี
+• รายละเอียดข้อมูลปัญหา : [ ] แนบแล้ว  [ ] ยังไม่มี
+• รายละเอียดข้อมูลเครื่องที่ผิดปกติ : [ ] แนบแล้ว  [ ] ยังไม่มี
+
+🚨 ระดับความรุนแรง
+• [ ] Critical (หยุดสายผลิต/ลูกค้าหยุดรับ) >> Urgent ด่วนภายใน 1 ชม. หลังจากแจ้งปัญหา
+• [ ] Major (กระทบการส่งมอบ ลอตถัดไปที่รับพาร์ท) >> Important ภายใน 4 ชม. หลังจากแจ้งปัญหา
+• [ ] Minor (แก้ไขได้ในรอบถัดไป) >> Normal route ภายใน 1 วันหลังจากแจ้งปัญหา
+
+📝 การดำเนินการเบื้องต้น
+• ได้ดำเนินการ :
+• ต้องการการสนับสนุน : `;
+
+    const SEVERITY_COLOR = {
+      Critical: { bg: "#fee2e2", border: "#ef4444", text: "#991b1b", badge: "#ef4444", sla: "⏱ Urgent — ภายใน 1 ชม." },
+      Major:    { bg: "#fff7ed", border: "#f97316", text: "#9a3412", badge: "#f97316", sla: "⏱ Important — ภายใน 4 ชม." },
+      Minor:    { bg: "#fefce8", border: "#eab308", text: "#854d0e", badge: "#eab308", sla: "⏱ Normal — ภายใน 1 วัน" },
+      "ยังไม่ระบุ": { bg: "#f1f5f9", border: "#94a3b8", text: "#475569", badge: "#94a3b8", sla: "" },
+    };
+
+    const PROBLEM_TYPES = ["Appearance","Malfunction","FG NG spec","Other"];
+    const SYMPTOM_TYPES = [
+      "Lamp show","Water leak","Oil leak","Wrong spec",
+      "Fuel leak","Rust","Can't assembly","Bolt incomplete","Broken",
+      "Dent","Missing part","Miss model","Result test NG",
+      "Abnormal noise","Abnormal vibration","Abnormal work","Other",
+    ];
+    const FOUND_AT = ["Engine stock","Line production","Final line","Speed test","CEVA","Other"];
+    const SEVERITY_LEVELS = ["Critical","Major","Minor"];
+    const EVIDENCE_ITEMS = [
+      { key: "hasPhoto",      label: "รูปภาพ" },
+      { key: "hasVideo",      label: "วิดีโอ" },
+      { key: "hasSheet",      label: "ใบแจ้งปัญหาหน้างาน" },
+      { key: "hasProblemDoc", label: "รายละเอียดข้อมูลปัญหา" },
+      { key: "hasMachineDoc", label: "รายละเอียดข้อมูลเครื่องที่ผิดปกติ" },
+    ];
+
+    /* ── small components ── */
+    function Badge({ label, color }) {
+      return (
+        <span style={{ background: color, color: "#fff", padding: "2px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" }}>
+          {label}
+        </span>
+      );
+    }
+
+    function SectionHeader({ icon, title, sub }) {
+      return (
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12, marginTop: 4 }}>
+          <span style={{ fontSize: 16 }}>{icon}</span>
+          <div>
+            <span style={{ fontFamily: "'Sarabun', sans-serif", fontWeight: 700, fontSize: 12, color: "#1e293b", letterSpacing: "0.04em", textTransform: "uppercase" }}>{title}</span>
+            {sub && <span style={{ fontSize: 11, color: "#94a3b8", marginLeft: 6 }}>{sub}</span>}
+          </div>
+        </div>
+      );
+    }
+
+    function FieldRow({ label, sublabel, children, required }) {
+      return (
+        <div style={{ marginBottom: 10 }}>
+          <label style={{ display: "block", fontFamily: "'Sarabun', sans-serif", fontSize: 12, color: "#64748b", fontWeight: 600, marginBottom: 3 }}>
+            {label} {sublabel && <span style={{ fontWeight: 400, color: "#94a3b8" }}>{sublabel}</span>}
+            {required && <span style={{ color: "#ef4444" }}> *</span>}
+          </label>
+          {children}
+        </div>
+      );
+    }
+
+    const inputBase = {
+      width: "100%", boxSizing: "border-box", border: "1.5px solid #e2e8f0",
+      borderRadius: 8, padding: "9px 12px", fontSize: 14,
+      fontFamily: "'Sarabun', sans-serif", color: "#1e293b",
+      outline: "none", background: "#fff", transition: "border 0.15s",
+    };
+
+    function Input({ value, onChange, placeholder, type = "text" }) {
+      return (
+        <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+          style={inputBase}
+          onFocus={e => e.target.style.borderColor = "#3b82f6"}
+          onBlur={e => e.target.style.borderColor = "#e2e8f0"}
+        />
+      );
+    }
+
+    function Textarea({ value, onChange, placeholder, rows = 2 }) {
+      return (
+        <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} rows={rows}
+          style={{ ...inputBase, resize: "vertical" }}
+          onFocus={e => e.target.style.borderColor = "#3b82f6"}
+          onBlur={e => e.target.style.borderColor = "#e2e8f0"}
+        />
+      );
+    }
+
+    function CheckGroup({ options, selected, onChange, multi = false }) {
+      return (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {options.map(opt => {
+            const isSelected = multi ? selected.includes(opt) : selected === opt;
+            return (
+              <button key={opt}
+                onClick={() => multi
+                  ? onChange(isSelected ? selected.filter(s => s !== opt) : [...selected, opt])
+                  : onChange(isSelected ? "" : opt)}
+                style={{ padding: "6px 13px", borderRadius: 20, fontSize: 13, fontFamily: "'Sarabun', sans-serif", fontWeight: 600, cursor: "pointer", transition: "all 0.15s", border: isSelected ? "2px solid #3b82f6" : "1.5px solid #e2e8f0", background: isSelected ? "#eff6ff" : "#f8fafc", color: isSelected ? "#1d4ed8" : "#64748b" }}>
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
+    function EvidenceToggle({ label, value, onChange }) {
+      return (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 12px", background: "#f8fafc", borderRadius: 8, marginBottom: 6 }}>
+          <span style={{ fontSize: 13, fontFamily: "'Sarabun', sans-serif", color: "#475569", fontWeight: 600 }}>{label}</span>
+          <div style={{ display: "flex", gap: 6 }}>
+            {["แนบแล้ว","ยังไม่มี"].map(opt => (
+              <button key={opt} onClick={() => onChange(value === opt ? "" : opt)}
+                style={{ padding: "5px 12px", borderRadius: 20, fontSize: 12, fontFamily: "'Sarabun', sans-serif", fontWeight: 700, cursor: "pointer", transition: "all 0.15s", border: value === opt ? `2px solid ${opt === "แนบแล้ว" ? "#16a34a" : "#94a3b8"}` : "1.5px solid #e2e8f0", background: value === opt ? (opt === "แนบแล้ว" ? "#f0fdf4" : "#f1f5f9") : "#fff", color: value === opt ? (opt === "แนบแล้ว" ? "#15803d" : "#64748b") : "#94a3b8" }}>
+                {opt === "แนบแล้ว" ? "✓ แนบแล้ว" : "✗ ยังไม่มี"}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function Divider() {
+      return <div style={{ borderTop: "1px dashed #e2e8f0", margin: "16px 0" }} />;
+    }
+
+    /* ── Copy modal (fallback for LINE browser) ── */
+    function CopyModal({ text, onClose }) {
+      const taRef = useRef(null);
+      const handleSelect = () => { if (taRef.current) { taRef.current.focus(); taRef.current.select(); } };
+      return (
+        <div className="copy-modal-bg" onClick={onClose}>
+          <div className="copy-modal" onClick={e => e.stopPropagation()}>
+            <div className="copy-modal-title">📋 กด "เลือกทั้งหมด" แล้ว Copy</div>
+            <div className="copy-modal-sub">กดค้างที่ข้อความ → เลือกทั้งหมด → คัดลอก แล้วส่งใน LINE</div>
+            <textarea ref={taRef} readOnly value={text} onClick={handleSelect} />
+            <div className="copy-modal-actions">
+              <button onClick={handleSelect} style={{ background: "#2563eb", color: "#fff" }}>เลือกทั้งหมด</button>
+              <button onClick={onClose} style={{ background: "#f1f5f9", color: "#64748b" }}>ปิด</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ── Main component ── */
+    function QAClaimPattern() {
+      const [tab, setTab] = useState("form");
+      const [copyState, setCopyState] = useState("idle"); // idle | ok | modal
+      const [modalText, setModalText] = useState("");
+      const today = new Date().toISOString().split("T")[0];
+
+      const [form, setForm] = useState({
+        place: "", infoDate: today, occurDate: "", reporterName: "", section: "",
+        stateName: "", whenFound: "", howFound: "", currentStatus: "", requestDetail: "",
+        engineModel: "", enginePartNo: "", lotNo: "", qty: "", proDate: "", delDate: "",
+        customerSymptoms: "", iemtConcerned: "", remark: "",
+        problemTypes: [], symptomDesc: "", symptomTypes: [], symptomDetail: "",
+        problemLocation: "", foundAt: [],
+        hasPhoto: "", hasVideo: "", hasSheet: "", hasProblemDoc: "", hasMachineDoc: "",
+        severity: "",
+        initialAction: "", needSupport: "",
+      });
+
+      const f = k => v => setForm(p => ({ ...p, [k]: v }));
+      const sev = SEVERITY_COLOR[form.severity] || SEVERITY_COLOR["ยังไม่ระบุ"];
+      const isFormValid = form.place && form.infoDate && form.reporterName && form.engineModel && form.lotNo && form.severity;
+
+      const generateText = () => {
+        const l = [];
+        l.push("🔴 IMCT Customer Complain  NOTIFICATION | [แจ้งปัญหาด้านคุณภาพ]");
+        l.push("━━━━━━━━━━━━━━━━━━━━━━");
+        l.push("📋 Basic information [ข้อมูลพื้นฐาน]");
+        l.push(`• Place [สถานที่เกิดปัญหา] : ${form.place || "-"}`);
+        l.push(`• Info date [วันที่แจ้งปัญหา] : ${form.infoDate || "-"}`);
+        l.push(`• Occur date [วันที่เกิดปัญหา] : ${form.occurDate || "-"}`);
+        l.push(`• Reported name /Section [ผู้แจ้ง/แผนก] : ${form.reporterName}${form.section ? " / " + form.section : ""}`);
+        l.push(`• State name /3GEN : ${form.stateName || "-"}`);
+        l.push(`• When abnormal found : ${form.whenFound || "-"}`);
+        l.push(`• How abnormal found : ${form.howFound || "-"}`);
+        l.push(`• Current status : ${form.currentStatus || "-"}`);
+        l.push(`• Request detail : ${form.requestDetail || "-"}`);
+        l.push("");
+        l.push("📦 Engine / Part Issued Detail [ข้อมูลสินค้าที่พบความผิดปกติ]");
+        l.push(`• Engine model : ${form.engineModel || "-"}`);
+        l.push(`• Engine / Part no : ${form.enginePartNo || "-"}`);
+        l.push(`• Lot No. / Batch : ${form.lotNo || "-"}`);
+        l.push(`• Quantity (Q'ty) : ${form.qty || "-"}`);
+        l.push(`• Pro. date : ${form.proDate || "-"}`);
+        l.push(`• Del. date : ${form.delDate || "-"}`);
+        l.push(`• Customer Abnormal symptoms : ${form.customerSymptoms || "-"}`);
+        l.push(`• IEMT Problem concerned : ${form.iemtConcerned || "-"}`);
+        l.push(`• Remark : ${form.remark || "-"}`);
+        l.push("");
+        l.push("⚠️ Quality Problem Detail [รายละเอียดปัญหาคุณภาพ]");
+        l.push(`• ประเภทปัญหา : ${form.problemTypes.length ? form.problemTypes.join(", ") : "-"}`);
+        l.push(`• ลักษณะปัญหา : ${form.symptomDesc || "-"}`);
+        l.push(`• ประเภทอาการ : ${form.symptomTypes.length ? form.symptomTypes.join(", ") : "-"}`);
+        l.push(`• ลักษณะอาการ : ${form.symptomDetail || "-"}`);
+        l.push(`• ตำแหน่ง/จุดที่พบ : ${form.problemLocation || "-"}`);
+        l.push(`• พบปัญหาที่ : ${form.foundAt.length ? form.foundAt.join(", ") : "-"}`);
+        l.push("");
+        l.push("📎 Picture Video evidences [หลักฐานภาพ/วิดีโอ]");
+        l.push(`• รูปภาพ : ${form.hasPhoto || "-"}`);
+        l.push(`• วิดีโอ : ${form.hasVideo || "-"}`);
+        l.push(`• ใบแจ้งปัญหาหน้างาน : ${form.hasSheet || "-"}`);
+        l.push(`• รายละเอียดข้อมูลปัญหา : ${form.hasProblemDoc || "-"}`);
+        l.push(`• รายละเอียดข้อมูลเครื่องที่ผิดปกติ : ${form.hasMachineDoc || "-"}`);
+        l.push("");
+        const sevMap = { Critical: "🔴 Critical >> Urgent ด่วนภายใน 1 ชม.", Major: "🟠 Major >> Important ภายใน 4 ชม.", Minor: "🟡 Minor >> Normal route ภายใน 1 วัน" };
+        l.push(`🚨 ระดับความรุนแรง : ${form.severity ? sevMap[form.severity] : "-"}`);
+        l.push("");
+        l.push("📝 การดำเนินการเบื้องต้น");
+        l.push(`• ได้ดำเนินการ : ${form.initialAction || "-"}`);
+        l.push(`• ต้องการการสนับสนุน : ${form.needSupport || "-"}`);
+        return l.join("\n");
+      };
+
+      const handleCopy = (text) => {
+        copyText(
+          text,
+          () => { setCopyState("ok"); setTimeout(() => setCopyState("idle"), 2200); },
+          () => { setModalText(text); setCopyState("modal"); }
+        );
+      };
+
+      const tabStyle = k => ({
+        flex: 1, padding: "10px 8px", borderRadius: 8, border: "none",
+        fontFamily: "'Sarabun', sans-serif", fontSize: 13, fontWeight: 700,
+        cursor: "pointer", transition: "all 0.15s",
+        background: tab === k ? "#fff" : "transparent",
+        color: tab === k ? "#1d4ed8" : "#64748b",
+        boxShadow: tab === k ? "0 1px 4px rgba(0,0,0,0.1)" : "none",
+      });
+
+      const isCopied = copyState === "ok";
+
+      return (
+        <div style={{ minHeight: "100vh", fontFamily: "'Sarabun', sans-serif", padding: "16px 12px 40px" }}>
+
+          {/* Copy modal */}
+          {copyState === "modal" && <CopyModal text={modalText} onClose={() => setCopyState("idle")} />}
+
+          {/* Header */}
+          <div style={{ maxWidth: 700, margin: "0 auto 14px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: "#64748b", letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 2 }}>IMCT · Quality Assurance</div>
+                <h1 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#0f172a", lineHeight: 1.25 }}>Customer Complain Notification</h1>
+              </div>
+              {form.severity && <Badge label={form.severity} color={sev.badge} />}
+            </div>
+            {form.severity && (
+              <div style={{ marginTop: 8, padding: "5px 12px", borderRadius: 8, background: sev.bg, border: `1px solid ${sev.border}`, fontSize: 12, fontWeight: 700, color: sev.text, display: "inline-block" }}>
+                {sev.sla}
+              </div>
+            )}
+          </div>
+
+          {/* Tabs */}
+          <div style={{ maxWidth: 700, margin: "0 auto 12px", display: "flex", gap: 4, background: "#e2e8f0", borderRadius: 10, padding: 4 }}>
+            {[["form","📝 กรอกข้อมูล"],["template","📋 Template"],["preview","👁 Preview"]].map(([k,lb]) => (
+              <button key={k} onClick={() => setTab(k)} style={tabStyle(k)}>{lb}</button>
+            ))}
+          </div>
+
+          <div style={{ maxWidth: 700, margin: "0 auto" }}>
+
+            {/* ── FORM ── */}
+            {tab === "form" && (
+              <div style={{ background: "#fff", borderRadius: 16, padding: "18px 16px", boxShadow: "0 2px 16px rgba(0,0,0,0.07)" }}>
+
+                <SectionHeader icon="📋" title="Basic Information" sub="[ข้อมูลพื้นฐาน]" />
+                <div className="grid-2">
+                  <FieldRow label="Place" sublabel="[สถานที่เกิดปัญหา]" required>
+                    <Input value={form.place} onChange={f("place")} placeholder="เช่น Customer A / Line 3" />
+                  </FieldRow>
+                  <FieldRow label="Info date" sublabel="[วันที่แจ้งปัญหา]" required>
+                    <Input type="date" value={form.infoDate} onChange={f("infoDate")} />
+                  </FieldRow>
+                  <FieldRow label="Occur date" sublabel="[วันที่เกิดปัญหา]">
+                    <Input type="date" value={form.occurDate} onChange={f("occurDate")} />
+                  </FieldRow>
+                  <FieldRow label="Reported name" sublabel="[ผู้แจ้ง]" required>
+                    <Input value={form.reporterName} onChange={f("reporterName")} placeholder="ชื่อ-นามสกุล" />
+                  </FieldRow>
+                  <FieldRow label="Section" sublabel="[แผนก]">
+                    <Input value={form.section} onChange={f("section")} placeholder="ฝ่าย/แผนก" />
+                  </FieldRow>
+                  <FieldRow label="Current status" sublabel="[สถานะปัญหา]">
+                    <Input value={form.currentStatus} onChange={f("currentStatus")} placeholder="เช่น กำลังตรวจสอบ" />
+                  </FieldRow>
+                </div>
+                <FieldRow label="State name / 3GEN" sublabel="[สถานที่จริง / สถานการณ์จริง / ของที่ผิดปกติจริง]">
+                  <Textarea value={form.stateName} onChange={f("stateName")} placeholder="Genba / Genbutsu / Genjitsu" rows={2} />
+                </FieldRow>
+                <div className="grid-2">
+                  <FieldRow label="When abnormal found" sublabel="[เจอตอนไหน]">
+                    <Input value={form.whenFound} onChange={f("whenFound")} placeholder="เช่น ระหว่าง assembly" />
+                  </FieldRow>
+                  <FieldRow label="How abnormal found" sublabel="[พบได้อย่างไร]">
+                    <Input value={form.howFound} onChange={f("howFound")} placeholder="เช่น Visual inspection" />
+                  </FieldRow>
+                </div>
+                <FieldRow label="Request detail" sublabel="[สิ่งที่ลูกค้าต้องการ]">
+                  <Textarea value={form.requestDetail} onChange={f("requestDetail")} placeholder="สิ่งที่ลูกค้าต้องการให้ดำเนินการ" rows={2} />
+                </FieldRow>
+
+                <Divider />
+                <SectionHeader icon="📦" title="Engine / Part Issued Detail" sub="[ข้อมูลสินค้า]" />
+                <div className="grid-2">
+                  <FieldRow label="Engine model" required>
+                    <Input value={form.engineModel} onChange={f("engineModel")} placeholder="เช่น 1KD-FTV" />
+                  </FieldRow>
+                  <FieldRow label="Engine / Part no">
+                    <Input value={form.enginePartNo} onChange={f("enginePartNo")} placeholder="Part number" />
+                  </FieldRow>
+                  <FieldRow label="Lot No. / Batch" required>
+                    <Input value={form.lotNo} onChange={f("lotNo")} placeholder="เช่น LOT-2605-001" />
+                  </FieldRow>
+                  <FieldRow label="Quantity (Q'ty)">
+                    <Input value={form.qty} onChange={f("qty")} placeholder="เช่น 5 units" />
+                  </FieldRow>
+                  <FieldRow label="Pro. date" sublabel="[วันผลิต]">
+                    <Input type="date" value={form.proDate} onChange={f("proDate")} />
+                  </FieldRow>
+                  <FieldRow label="Del. date" sublabel="[วันส่งมอบ]">
+                    <Input type="date" value={form.delDate} onChange={f("delDate")} />
+                  </FieldRow>
+                </div>
+                <FieldRow label="Customer Abnormal symptoms">
+                  <Textarea value={form.customerSymptoms} onChange={f("customerSymptoms")} placeholder="อาการผิดปกติที่ลูกค้าแจ้งมา" rows={2} />
+                </FieldRow>
+                <div className="grid-2">
+                  <FieldRow label="IEMT Problem concerned">
+                    <Input value={form.iemtConcerned} onChange={f("iemtConcerned")} placeholder="ปัญหาที่เกี่ยวข้อง IEMT" />
+                  </FieldRow>
+                  <FieldRow label="Remark">
+                    <Input value={form.remark} onChange={f("remark")} placeholder="หมายเหตุเพิ่มเติม" />
+                  </FieldRow>
+                </div>
+
+                <Divider />
+                <SectionHeader icon="⚠️" title="Quality Problem Detail" sub="[รายละเอียดปัญหา]" />
+                <FieldRow label="ประเภทปัญหา">
+                  <CheckGroup options={PROBLEM_TYPES} selected={form.problemTypes} onChange={f("problemTypes")} multi />
+                </FieldRow>
+                <FieldRow label="ลักษณะปัญหา">
+                  <Textarea value={form.symptomDesc} onChange={f("symptomDesc")} placeholder="อธิบายลักษณะปัญหาโดยสังเขป" rows={2} />
+                </FieldRow>
+                <FieldRow label="ประเภทอาการ" sublabel="(เลือกได้หลายข้อ)">
+                  <CheckGroup options={SYMPTOM_TYPES} selected={form.symptomTypes} onChange={f("symptomTypes")} multi />
+                </FieldRow>
+                <FieldRow label="ลักษณะอาการ" sublabel="(รายละเอียดเพิ่มเติม)">
+                  <Textarea value={form.symptomDetail} onChange={f("symptomDetail")} placeholder="อธิบายอาการโดยละเอียด" rows={2} />
+                </FieldRow>
+                <FieldRow label="ตำแหน่ง/จุดที่พบ">
+                  <Input value={form.problemLocation} onChange={f("problemLocation")} placeholder="เช่น Head cover / Block ด้านซ้าย" />
+                </FieldRow>
+                <FieldRow label="พบปัญหาที่" sublabel="(เลือกได้หลายข้อ)">
+                  <CheckGroup options={FOUND_AT} selected={form.foundAt} onChange={f("foundAt")} multi />
+                </FieldRow>
+
+                <Divider />
+                <SectionHeader icon="📎" title="Picture / Video Evidences" sub="[หลักฐาน]" />
+                {EVIDENCE_ITEMS.map(({ key, label }) => (
+                  <EvidenceToggle key={key} label={label} value={form[key]} onChange={f(key)} />
+                ))}
+
+                <Divider />
+                <SectionHeader icon="🚨" title="ระดับความรุนแรง" />
+                <div style={{ display: "flex", gap: 8, marginBottom: 4 }}>
+                  {SEVERITY_LEVELS.map(lv => {
+                    const c = SEVERITY_COLOR[lv];
+                    const isSelected = form.severity === lv;
+                    return (
+                      <button key={lv} onClick={() => f("severity")(lv)}
+                        style={{ flex: 1, padding: "10px 6px", borderRadius: 10, border: `2px solid ${isSelected ? c.border : "#e2e8f0"}`, background: isSelected ? c.bg : "#f8fafc", color: isSelected ? c.text : "#94a3b8", fontFamily: "'Sarabun', sans-serif", fontWeight: 700, fontSize: 12, cursor: "pointer", transition: "all 0.15s", textAlign: "center", lineHeight: 1.5 }}>
+                        <div>{lv === "Critical" ? "🔴" : lv === "Major" ? "🟠" : "🟡"} {lv}</div>
+                        <div style={{ fontSize: 10, fontWeight: 400, marginTop: 2 }}>{c.sla.replace("⏱ ", "")}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <Divider />
+                <SectionHeader icon="📝" title="การดำเนินการเบื้องต้น" />
+                <FieldRow label="ได้ดำเนินการ">
+                  <Textarea value={form.initialAction} onChange={f("initialAction")} placeholder="เช่น กักสินค้าล็อตเดียวกัน / แจ้ง QA Supervisor แล้ว" rows={2} />
+                </FieldRow>
+                <FieldRow label="ต้องการการสนับสนุน">
+                  <Textarea value={form.needSupport} onChange={f("needSupport")} placeholder="เช่น ต้องการทีม QA มาตรวจสอบ / ขอ CAR" rows={2} />
+                </FieldRow>
+
+                <div style={{ marginTop: 16 }}>
+                  <button onClick={() => { if (isFormValid) setTab("preview"); }}
+                    style={{ width: "100%", padding: "14px", borderRadius: 10, border: "none", background: isFormValid ? "linear-gradient(135deg, #2563eb, #1d4ed8)" : "#e2e8f0", color: isFormValid ? "#fff" : "#94a3b8", fontFamily: "'Sarabun', sans-serif", fontWeight: 700, fontSize: 15, cursor: isFormValid ? "pointer" : "not-allowed", boxShadow: isFormValid ? "0 4px 12px rgba(37,99,235,0.3)" : "none" }}>
+                    {isFormValid ? "ดู Preview สรุป →" : "กรุณากรอกข้อมูลที่จำเป็น *"}
+                  </button>
+                  {!isFormValid && (
+                    <div style={{ marginTop: 6, fontSize: 12, color: "#94a3b8", textAlign: "center" }}>
+                      Place / Info date / Reporter / Engine model / Lot No. / Severity
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ── TEMPLATE ── */}
+            {tab === "template" && (
+              <div style={{ background: "#fff", borderRadius: 16, padding: "18px 16px", boxShadow: "0 2px 16px rgba(0,0,0,0.07)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 15, color: "#0f172a" }}>Template สำหรับส่งในไลน์</div>
+                    <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>Copy แล้วส่งใน LINE Group ได้เลย</div>
+                  </div>
+                  <button onClick={() => handleCopy(CLAIM_TEMPLATE)}
+                    style={{ padding: "10px 18px", borderRadius: 8, border: "none", background: isCopied ? "#16a34a" : "#2563eb", color: "#fff", fontFamily: "'Sarabun', sans-serif", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+                    {isCopied ? "✓ Copied!" : "📋 Copy"}
+                  </button>
+                </div>
+                <pre style={{ background: "#f8fafc", borderRadius: 10, padding: "14px", fontSize: 12, lineHeight: 1.75, color: "#1e293b", fontFamily: "'IBM Plex Mono', monospace", border: "1.5px solid #e2e8f0", whiteSpace: "pre-wrap", wordBreak: "break-word", margin: 0, overflowX: "auto" }}>
+                  {CLAIM_TEMPLATE}
+                </pre>
+
+                <Divider />
+                <div style={{ fontWeight: 700, fontSize: 13, color: "#475569", marginBottom: 10 }}>📌 SLA ตามระดับความรุนแรง</div>
+                {[
+                  ["🔴 Critical","#fee2e2","#991b1b","หยุดสาย / ลูกค้าหยุดรับ → Urgent ด่วนภายใน 1 ชม."],
+                  ["🟠 Major","#fff7ed","#9a3412","กระทบ Lot ถัดไปที่รับพาร์ท → Important ภายใน 4 ชม."],
+                  ["🟡 Minor","#fefce8","#854d0e","แก้ไขรอบถัดไป → Normal route ภายใน 1 วัน"],
+                ].map(([label, bg, color, desc]) => (
+                  <div key={label} style={{ display: "flex", gap: 10, marginBottom: 8, background: bg, borderRadius: 8, padding: "8px 12px" }}>
+                    <span style={{ fontWeight: 700, fontSize: 12, color, minWidth: 90, flexShrink: 0 }}>{label}</span>
+                    <span style={{ fontSize: 12, color: "#475569" }}>{desc}</span>
+                  </div>
+                ))}
+
+                <Divider />
+                <div style={{ fontWeight: 700, fontSize: 13, color: "#475569", marginBottom: 10 }}>📌 ข้อแนะนำการใช้งาน</div>
+                {[
+                  ["รูปภาพ/วิดีโอ","ส่งก่อน แล้วตามด้วย Template เพื่อให้หลักฐานอยู่คู่กัน"],
+                  ["Lot No.","ระบุให้ครบ ใช้เปิด CAR และ Lot Tracking ได้ทันที"],
+                  ["3GEN","Genba (สถานที่จริง) / Genbutsu (สถานการณ์จริง) / Genjitsu (ของที่ผิดปกติจริง)"],
+                  ["ตัวอย่าง","อย่าทำลายก่อนได้รับอนุมัติจาก QA Manager"],
+                ].map(([k, v]) => (
+                  <div key={k} style={{ display: "flex", gap: 10, marginBottom: 7, background: "#f8fafc", borderRadius: 8, padding: "7px 12px" }}>
+                    <span style={{ fontWeight: 700, fontSize: 12, color: "#2563eb", minWidth: 90, flexShrink: 0 }}>{k}</span>
+                    <span style={{ fontSize: 12, color: "#475569" }}>{v}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* ── PREVIEW ── */}
+            {tab === "preview" && (
+              <div>
+                <div style={{ background: "#fff", borderRadius: 16, padding: "18px 16px", boxShadow: "0 2px 16px rgba(0,0,0,0.07)", borderLeft: `4px solid ${sev.border}` }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
+                    <div>
+                      <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>IMCT Customer Complain</div>
+                      <div style={{ fontSize: 18, fontWeight: 700, color: "#0f172a", marginTop: 2 }}>{form.place || "—"}</div>
+                      <div style={{ fontSize: 13, color: "#64748b" }}>
+                        {form.engineModel || "—"} {form.lotNo ? `· ${form.lotNo}` : ""} {form.qty ? `· ${form.qty}` : ""}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      {form.severity && <Badge label={form.severity} color={sev.badge} />}
+                      {form.severity && <div style={{ fontSize: 11, color: sev.text, marginTop: 4, fontWeight: 700 }}>{sev.sla}</div>}
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>Info: {form.infoDate}{form.occurDate ? ` | Occur: ${form.occurDate}` : ""}</div>
+                    </div>
+                  </div>
+
+                  {(form.symptomDesc || form.customerSymptoms) && (
+                    <div style={{ background: sev.bg, border: `1px solid ${sev.border}`, borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: sev.text, marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.05em" }}>อาการผิดปกติ</div>
+                      {form.customerSymptoms && <div style={{ fontSize: 13, color: "#1e293b", marginBottom: 2 }}><b>Customer:</b> {form.customerSymptoms}</div>}
+                      {form.symptomDesc && <div style={{ fontSize: 13, color: "#1e293b" }}><b>QA:</b> {form.symptomDesc}</div>}
+                    </div>
+                  )}
+
+                  <div className="grid-2" style={{ marginBottom: 14 }}>
+                    {[
+                      ["ผู้แจ้ง / แผนก", `${form.reporterName || "—"}${form.section ? " · " + form.section : ""}`],
+                      ["ประเภทปัญหา", form.problemTypes.join(", ") || "—"],
+                      ["ประเภทอาการ", form.symptomTypes.length ? form.symptomTypes.slice(0,3).join(", ") + (form.symptomTypes.length > 3 ? ` +${form.symptomTypes.length - 3}` : "") : "—"],
+                      ["พบที่", form.foundAt.join(", ") || "—"],
+                      ["ตำแหน่ง", form.problemLocation || "—"],
+                      ["IEMT Concerned", form.iemtConcerned || "—"],
+                    ].map(([label, value]) => (
+                      <div key={label} style={{ background: "#f8fafc", borderRadius: 8, padding: "8px 12px" }}>
+                        <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 600, marginBottom: 2 }}>{label}</div>
+                        <div style={{ fontSize: 13, color: "#1e293b", fontWeight: 600 }}>{value}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ borderTop: "1px dashed #e2e8f0", paddingTop: 12, marginBottom: 12 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>หลักฐาน</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {EVIDENCE_ITEMS.map(({ key, label }) => (
+                        <span key={key} style={{ padding: "4px 10px", borderRadius: 20, fontSize: 12, fontWeight: 700, background: form[key] === "แนบแล้ว" ? "#f0fdf4" : "#f8fafc", color: form[key] === "แนบแล้ว" ? "#15803d" : "#94a3b8", border: `1px solid ${form[key] === "แนบแล้ว" ? "#86efac" : "#e2e8f0"}` }}>
+                          {form[key] === "แนบแล้ว" ? "✓" : "○"} {label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {(form.initialAction || form.needSupport) && (
+                    <div style={{ borderTop: "1px dashed #e2e8f0", paddingTop: 12 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>การดำเนินการ</div>
+                      {form.initialAction && <div style={{ fontSize: 13, color: "#1e293b", marginBottom: 4 }}>✅ {form.initialAction}</div>}
+                      {form.needSupport && <div style={{ fontSize: 13, color: "#dc2626" }}>🆘 {form.needSupport}</div>}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ marginTop: 12, display: "flex", gap: 10 }}>
+                  <button onClick={() => handleCopy(generateText())}
+                    style={{ flex: 1, padding: "14px", borderRadius: 10, border: "none", background: isCopied ? "#16a34a" : "linear-gradient(135deg, #2563eb, #1d4ed8)", color: "#fff", fontFamily: "'Sarabun', sans-serif", fontWeight: 700, fontSize: 15, cursor: "pointer", boxShadow: "0 4px 12px rgba(37,99,235,0.3)" }}>
+                    {isCopied ? "✓ Copied สำเร็จ!" : "📋 Copy ส่งไลน์"}
+                  </button>
+                  <button onClick={() => setTab("form")}
+                    style={{ padding: "14px 20px", borderRadius: 10, border: "1.5px solid #e2e8f0", background: "#fff", color: "#64748b", fontFamily: "'Sarabun', sans-serif", fontWeight: 600, fontSize: 15, cursor: "pointer" }}>
+                    แก้ไข
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<QAClaimPattern />);
+  </script>
+</body>
+</html>
